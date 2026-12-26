@@ -21,3 +21,31 @@ jobs:
       - run: dart analyze --fatal-infos
       - run: dart test
       - run: bash tool/run_runtime_smoke.sh
+
+  minimum-sdk-consumer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.9.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Dev-only lint_hard requires a newer SDK than the public package.
+      # Resolve the actual library as a consumer to verify the public floor.
+      - run: |
+          consumer=$(mktemp -d)
+          mkdir "$consumer/tool"
+          cp tool/runtime_smoke.dart tool/run_runtime_smoke.sh "$consumer/tool/"
+          cat > "$consumer/pubspec.yaml" <<EOF
+          name: fixed_minimum_sdk_consumer
+          environment:
+            sdk: '>=3.9.0 <4.0.0'
+          dependencies:
+            fixed:
+              path: "$GITHUB_WORKSPACE"
+          EOF
+          cd "$consumer"
+          dart pub get
+          bash tool/run_runtime_smoke.sh
