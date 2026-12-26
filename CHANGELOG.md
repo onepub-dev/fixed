@@ -1,4 +1,4 @@
-# Unreleased
+# 6.3.1
 - Replace the legacy HTML conditional import with compiler-independent integer constants, allowing WebAssembly analysis while preserving existing native and JavaScript values.
 
 # 6.3.0

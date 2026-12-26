@@ -8,12 +8,15 @@ on:
 
 jobs:
   build:
+    strategy:
+      matrix:
+        sdk: ['3.9.0', stable]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: stable
+          sdk: ${{ matrix.sdk }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
