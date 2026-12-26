@@ -1,3 +1,6 @@
+# Unreleased
+- Replace the legacy HTML conditional import with compiler-independent integer constants, allowing WebAssembly analysis while preserving existing native and JavaScript values.
+
 # 6.3.0
 - Raised the minimum Dart SDK to 3.9.0 to match the `intl ^0.20.3` dependency.
 - Fixed `compareTo` to compare numeric values across different decimal scales.

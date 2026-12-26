@@ -1,0 +1,23 @@
+name: Dart CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      - run: bash tool/run_runtime_smoke.sh
