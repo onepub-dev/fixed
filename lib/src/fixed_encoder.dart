@@ -235,10 +235,12 @@ class FixedEncoder {
           /// group separators
           case '.':
           case ',':
-            // We only output group separators if there ares still '0'
-            // in the pattern.
-            if (decimalPatternIndex < decimalPatternPart.length &&
-                decimalPatternPart[decimalPatternIndex] == '0') {
+            // The current character is the separator itself. Include it
+            // only when the following group has a required digit to pad;
+            // an optional ('#') group remains omitted when digits run out.
+            final next = decimalPatternIndex + 1;
+            if (next < decimalPatternPart.length &&
+                decimalPatternPart[next] == '0') {
               lDecimalAmount += patternChar;
             } else {
               exitLoop = true;

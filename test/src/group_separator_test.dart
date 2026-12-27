@@ -60,4 +60,53 @@ void main() {
       '1,12.34.56',
     );
   });
+
+  test('required fractional zeros continue across group separators', () {
+    expect(format('1.2', '0.0,00'), '1.2,00');
+    expect(format('1.2', '0.000,000'), '1.200,000');
+    expect(format('1', '0.000,000'), '1.000,000');
+    expect(format('0', '0.000,000'), '0.000,000');
+    expect(format('0.0', '0.000,000'), '0.000,000');
+    expect(format('-1.2', '0.000,000'), '-1.200,000');
+    expect(format('1.23456', '0.000,000'), '1.234,560');
+    expect(format('1.234567', '0.000,000'), '1.234,567');
+    expect(format('1.23456789', '0.000,000'), '1.234,567');
+    expect(format('1.2', '0.0,00,00'), '1.2,00,00');
+    expect(
+      Fixed.parse('1.2').format('0,000.000', invertSeparator: true),
+      '1,200.000',
+    );
+    expect(
+      Fixed.parse('0').format('0,000.000', invertSeparator: true),
+      '0,000.000',
+    );
+    expect(
+      Fixed.parse('-1.2').format('0,000.000', invertSeparator: true),
+      '-1,200.000',
+    );
+  });
+
+  test('optional fractional groups and trailing separators are not padded', () {
+    expect(format('1.2', '0.0,##'), '1.2');
+    expect(format('1.2', '0.0,0#'), '1.2,0');
+    expect(format('1.2', '0.0,#0'), '1.2');
+    expect(format('1.2', '0.0,00,##'), '1.2,00');
+    expect(format('1.2', '0.0,'), '1.2');
+    expect(format('1.234', '0.0,##'), '1.2,34');
+    expect(Fixed.parse('1.2').format('0,0.##', invertSeparator: true), '1,2');
+  });
+
+  test('grouped fractional padding round-trips the exact numeric amount', () {
+    for (final amount in ['0', '1', '1.2', '-1.2', '1.23456', '1.234567']) {
+      final original = Fixed.parse(amount);
+      final standard = original.format('0.000,000');
+      final inverted = original.format('0,000.000', invertSeparator: true);
+      expect(Fixed.parse(standard), original, reason: standard);
+      expect(
+        Fixed.parse(inverted, invertSeparator: true),
+        original,
+        reason: inverted,
+      );
+    }
+  });
 }

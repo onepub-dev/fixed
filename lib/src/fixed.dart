@@ -551,6 +551,11 @@ class Fixed implements Comparable<Fixed> {
   /// rightmost separators repeats (e.g. `##,##,###` gives
   /// `12,34,56,789`). Additional explicit groups retain their positions.
   ///
+  /// Fractional groups retain their separators when required zero
+  /// placeholders are padded: formatting 1.2 with `0.000,000` produces
+  /// `1.200,000`. An optional fractional group is omitted when no digits
+  /// remain.
+  ///
   /// 0 A single digit
   /// # A single digit, omitted if the value is zero
   /// . or , Decimal separator dependant on [invertSeparator]
