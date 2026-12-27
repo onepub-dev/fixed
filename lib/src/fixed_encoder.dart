@@ -59,9 +59,9 @@ class FixedEncoder {
       }
       if (end > 0 || minor.requiredDigits > 0) {
         output.write(decimalSeparator);
-        _writeFraction(output,
-            digits.substring(0, end).padRight(minor.requiredDigits, '0'),
-            fraction);
+        final visible =
+            digits.substring(0, end).padRight(minor.requiredDigits, '0');
+        _writeFraction(output, visible, fraction);
       }
     }
     return output.toString();
@@ -76,13 +76,13 @@ class FixedEncoder {
       switch (part[i]) {
         case '0':
           if (fractional && optional) {
-            throw IllegalFixedPatternException('Required digit after # in fraction');
+            throw IllegalFixedPatternException('Unexpected 0 after #');
           }
           requiredDigits++;
           capacity++;
         case '#':
           if (!fractional && requiredDigits > 0) {
-            throw IllegalFixedPatternException('Optional digit after 0 in integer');
+            throw IllegalFixedPatternException('Unexpected # after 0');
           }
           optional = true;
           capacity++;

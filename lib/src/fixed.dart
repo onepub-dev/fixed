@@ -201,6 +201,8 @@ class Fixed implements Comparable<Fixed> {
 
   /// Returns a new [Fixed] value from an existing one
   /// changing the decimalDigits to [decimalDigits].
+  /// Retained because the 7.0 migration only changes formatting.
+  // ignore: remove_deprecations_in_breaking_versions
   @Deprecated('Use the copyWith member method')
   factory Fixed.copyWith(Fixed fixed, {int? decimalDigits}) {
     decimalDigits ??= fixed.decimalDigits;
