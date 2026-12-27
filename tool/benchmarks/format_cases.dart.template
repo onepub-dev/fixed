@@ -1,0 +1,44 @@
+import 'package:fixed_perf_VARIANT/fixed.dart';
+typedef S = ({Fixed amount,String pattern,bool invert});
+List<S> samples(List<(String,int,String,bool)> inputs) => [
+  for(final (digits,scale,pattern,invert) in inputs)
+    (amount:Fixed.fromBigInt(BigInt.parse(digits),decimalDigits:scale),pattern:pattern,invert:invert)
+];
+List<S> common(String pattern,{bool invert=false})=>samples([
+ for(final n in ['0','1','-1','50','-50','150','-150','123456','-123456','999999999','-999999999'])
+   (n,2,pattern,invert)
+]);
+List<S> shortGroup()=>samples([
+ for(final n in ['0','1','-1','50','-150','12345','-12345','99999','-99999'])
+   (n,2,'#,##0.00',false)
+]);
+List<S> long(String pattern)=>samples([
+ for(final n in ['123456789012345678901234567890123456789','-90071992547409921234567890','999999999999999999999999999999999999999999999999999999999999999999999999999','-${'1234567890'*15}'])
+   (n,2,pattern,false)
+]);
+Map<String,List<S>> buildCases()=> {
+ 'plain-small':common('0.00'),
+ 'plain-optional':common('#.##'),
+ 'plain-padded':common('00000000.00000'),
+ 'short-group':shortGroup(),
+ 'standard-group':common('#,##0.00'),
+ 'indian-group':samples([for(final n in ['12345678900','-12345678900','1000000000','-9999999999','99999999','0']) (n,2,'##,##,##0.00',false)]),
+ 'inverted-group':common('#.##0,00',invert:true),
+ 'integer-group-padding':common('00,00,000.00'),
+ 'fraction-group-padding':common('0.000,000'),
+ 'fraction-group-exact':samples([for(final n in ['123456','-123456','1000000','-1234567','0','1']) (n,6,'0.000,000',false)]),
+ 'long-plain':long('0.00'),
+ 'long-group':long('##,##,##0.00'),
+ 'scale30-plain':samples([for(final n in ['1234567890123456789012345678901','-1234567890123456789012345678901','0','1']) (n,30,'0.${'0'*30}',false)]),
+ 'varied-no-group':samples([for(final n in ['0','1','-1','12345','-987654321','123456789012345678901234567891']) for(final p in ['0','0.00','#.##','000000.0000','0.00000000']) (n,2,p,false)]),
+ 'varied-with-group':samples([for(final n in ['0','1','-1','12345','-987654321','123456789012345678901234567891']) for(final p in ['#,##0.00','##,##,##0.00','0.000,000','00,00,000.00','0.00000000']) (n,2,p,false)]),
+};
+String output(S s)=>s.amount.format(s.pattern,invertSeparator:s.invert);
+int run(List<S> samples,int count){
+ var checksum=0;
+ for(var i=0;i<count;i++){
+   final value=output(samples[i%samples.length]);
+   checksum=(checksum+value.length+(value.isEmpty?0:value.codeUnitAt(0)+value.codeUnitAt(value.length-1)))&0x3fffffff;
+ }
+ return checksum;
+}

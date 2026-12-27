@@ -1,0 +1,38 @@
+import 'dart:convert';
+import 'base_cases.dart' as base;
+import 'current_cases.dart' as current;
+import 'prepend_cases.dart' as optimized;
+int sink=0;
+void main(){
+ final b=base.buildCases(),c=current.buildCases(),o=optimized.buildCases();
+ const count=int.fromEnvironment('COUNT',defaultValue:5000);
+ const reps=int.fromEnvironment('REPS',defaultValue:21);
+ const warm=int.fromEnvironment('WARM',defaultValue:18000);
+ final output=<String,Object>{};
+ for(final key in b.keys){
+  final bv=b[key]!,cv=c[key]!,ov=o[key]!;
+  final mismatch=[];
+  for(var i=0;i<bv.length;i++){
+    final before=base.output(bv[i]),now=current.output(cv[i]),after=optimized.output(ov[i]);
+    if(now!=after) throw StateError('Optimised result mismatches corrected main for $key $i: $now vs $after');
+    if(before!=after) mismatch.add({'index':i,'before':before,'after':after});
+  }
+  int rb(int n)=>base.run(bv,n);
+  int rc(int n)=>current.run(cv,n);
+  int ro(int n)=>optimized.run(ov,n);
+  final funcs=[rb,rc,ro];
+  for(final f in funcs){sink^=f(warm);}
+  final times=[<double>[],<double>[],<double>[]];
+  for(var i=0;i<reps;i++){
+    final rotate=List.generate(3,(j)=>(i+j)%3);
+    for(final v in (i.isEven?rotate:rotate.reversed)){
+      final sw=Stopwatch()..start();
+      sink^=funcs[v](count);
+      sw.stop();
+      times[v].add(sw.elapsedTicks*1e9/sw.frequency/count);
+    }
+  }
+  output[key]={'ns':times,'fixtures':bv.length,'mismatch':mismatch};
+ }
+ print(jsonEncode({'count':count,'reps':reps,'warmup':warm,'sink':sink,'scenarios':output}));
+}

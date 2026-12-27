@@ -1,0 +1,33 @@
+import 'dart:math';
+import 'package:fixed_perf_current/fixed.dart' as a;
+import 'package:fixed_perf_prepend/fixed.dart' as b;
+String before(BigInt units,int scale,String pattern,bool invert){
+ try{return a.Fixed.fromBigInt(units,decimalDigits:scale).format(pattern,invertSeparator:invert);}
+ catch(e){return e is a.IllegalFixedPatternException ? '<illegal-pattern>' : e is RangeError ? '<range>' : '<other-error>';}
+}
+String after(BigInt units,int scale,String pattern,bool invert){
+ try{return b.Fixed.fromBigInt(units,decimalDigits:scale).format(pattern,invertSeparator:invert);}
+ catch(e){return e is b.IllegalFixedPatternException ? '<illegal-pattern>' : e is RangeError ? '<range>' : '<other-error>';}
+}
+void main(){
+ final p=['','0','##','#','0.000,000','0.0,,00','0.0,#0','0.000,00#','##,##,###','#,###','0000,##,###','#,###,##,###','0..0',',','.',',,','0x','x#','S#,##0.00',' #,##0.00 ','#,## 0.00','-0.00','0.00-','###0','0#0','#0#','00.###0','0.0,','0.0,00,00','0.${'0'*1000}'];
+ final random=Random(42);
+ const alphabet='00##,. -x';
+ for(var i=0;i<1200;i++){
+  p.add(List.generate(1+random.nextInt(16),(_)=>alphabet[random.nextInt(alphabet.length)]).join());
+ }
+ final n=[BigInt.zero,BigInt.one,-BigInt.one,BigInt.from(12),BigInt.from(-50),BigInt.from(123456),BigInt.from(-123456789),BigInt.parse('12345678901234567890123456789012345678')];
+ var count=0;
+ for(final pattern in p){
+  for(final units in n){
+    for(final scale in [0,1,2,6,30]){
+      for(final invert in [false,true]){
+        final x=before(units,scale,pattern,invert),y=after(units,scale,pattern,invert);
+        if(x!=y)throw StateError('$units scale=$scale pattern="$pattern" invert=$invert expected="$x" actual="$y"');
+        count++;
+      }
+    }
+  }
+ }
+ print('$count exact differential checks passed');
+}
