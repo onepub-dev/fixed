@@ -120,29 +120,40 @@ class FixedEncoder {
   String _formatIntegerPart(
       String integerPatternPart, String integerPart, String integerAmount) {
     var patternIndex = integerPatternPart.length - 1;
-    var lastIntegerPattern = '#';
+
+    // The rightmost separator determines the primary group size. If the
+    // pattern contains a second separator, the complete group between them
+    // determines how excess digits are grouped to the left of the pattern.
+    // A single separator repeats the primary size.
+    var groupSize = 0;
+    var separatorsSeen = 0;
+    var groupSeparatorChar = '';
+    var digitsInGroup = 0;
 
     var lIntegerAmount = integerAmount;
     for (var integerIndex = integerPart.length - 1;
         integerIndex >= 0;
         integerIndex--) {
-      var patternChar = lastIntegerPattern;
-      if (patternIndex >= 0) {
-        patternChar = integerPatternPart[patternIndex--];
-        lastIntegerPattern = patternChar;
+      // group separators don't consume a digit.
+      while (patternIndex >= 0 &&
+          _isSeparator(integerPatternPart, patternIndex)) {
+        groupSeparatorChar = integerPatternPart[patternIndex--];
+        if (separatorsSeen < 2 && digitsInGroup > 0) {
+          groupSize = digitsInGroup;
+          separatorsSeen++;
+        }
+        digitsInGroup = 0;
+        lIntegerAmount = groupSeparatorChar + lIntegerAmount;
       }
 
-      switch (patternChar) {
-        case '#':
-          lIntegerAmount = integerPart[integerIndex] + lIntegerAmount;
-        case '0':
-          lIntegerAmount = integerPart[integerIndex] + lIntegerAmount;
-
-        // just echo group separators into the stream.
-        case ',':
-        case '.':
-          lIntegerAmount = patternChar + lIntegerAmount;
+      if (patternIndex < 0 && groupSize > 0 && digitsInGroup >= groupSize) {
+        digitsInGroup = 0;
+        lIntegerAmount = groupSeparatorChar + lIntegerAmount;
       }
+
+      patternIndex--;
+      digitsInGroup++;
+      lIntegerAmount = integerPart[integerIndex] + lIntegerAmount;
     }
 
     if (patternIndex >= 0) {
@@ -162,7 +173,7 @@ class FixedEncoder {
           case ',':
             // We only output group separators if there ares still '0'
             // in the pattern.
-            if (patternIndex > 1 && integerPatternPart[patternIndex] == '0') {
+            if (integerPatternPart.substring(0, patternIndex).contains('0')) {
               lIntegerAmount = patternChar + lIntegerAmount;
             } else {
               exitLoop = true;
@@ -172,6 +183,9 @@ class FixedEncoder {
     }
     return lIntegerAmount;
   }
+
+  bool _isSeparator(String pattern, int index) =>
+      pattern[index] == ',' || pattern[index] == '.';
 
   String _formatDecimalPart(String pattern, int decimalSeparatorIndex,
       String decimalPart, String decimalAmount) {
@@ -199,6 +213,8 @@ class FixedEncoder {
         case ',':
         case '.':
           lDecimalAmount += patternChar;
+          // a separator doesn't consume a digit.
+          decimalIndex--;
       }
     }
 
