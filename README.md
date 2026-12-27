@@ -9,6 +9,15 @@ The features of Fixed are:
 * Fixed includes a convenience method Fixed.formatIntl(locale) which formats the number with the provided locale or the default locale if not provided.
 
 
+## Migrating to 7.0
+
+`Fixed.format` uses Unicode integer grouping rules. For 123456789, use
+`#,##0` or `##,###` for `123,456,789` and `#,##,##0` for `12,34,56,789`.
+Only the last two grouping separators determine the integer widths.
+Use `0.00` to keep two places and `0.##` to omit trailing zeros.
+`.00` includes the whole amount. See the [migration notes](CHANGELOG.md)
+for invalid patterns, fractional grouping and separator options.
+
 # Sponsors
 
 Fixed is sponsored by OnePub, the Dart private package repository.
@@ -35,7 +44,7 @@ void main() {
   final t3 = Fixed.parse('1.23356'); // decimalDigits: 5
 
   if (t1 == t2) { // true
-    print(t1.format('0.##')); // 1.00
+    print(t1.format('0.##')); // 1
     print(t3.format('0.###')); // 1.233
   }
 }

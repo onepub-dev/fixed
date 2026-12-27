@@ -20,6 +20,8 @@ void main() {
   // Exercise formatting via actual native, JavaScript and WebAssembly
   // compilation, and with the supported minimum SDK consumer.
   for (final (amount, pattern, invert, expected) in [
+    ('12345678', '#,##,##0', false, '1,23,45,678'),
+    ('123456789012', '#,##,###,####', false, '12,345,678,9012'),
     ('123456789', '#,###', false, '123,456,789'),
     ('123456789', '##,###', false, '123,456,789'),
     ('123456789', '##,##,###', false, '12,34,56,789'),

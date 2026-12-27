@@ -28,8 +28,8 @@ void main() {
     expect(format('123456789', '#,###'), '123,456,789');
     expect(format('123456789', '##,###'), '123,456,789');
     expect(format('123456789', '#,##,###'), '12,34,56,789');
-    expect(format('123456789012345', '#,###,##,###'), '1,23,45,67,890,12,345');
-    expect(format('123456789012345', '0000,##,###'), '12,34,56,7890,12,345');
+    expect(format('123456789012345', '#,###,##,###'), '12,34,56,78,90,12,345');
+    expect(format('123456789012345', '0000,00,000'), '12,34,56,78,90,12,345');
     expect(format('999', '##,##,###'), '999');
     expect(format('1000', '##,##,###'), '1,000');
     expect(format('100000', '##,##,###'), '1,00,000');
@@ -37,6 +37,35 @@ void main() {
       Fixed.parse('-123456789.5').format('##.##.##0,00', invertSeparator: true),
       '-12.34.56.789,50',
     );
+  });
+
+  test('only the final two integer separators set the widths', () {
+    expect(format('12345678', '##,##,###'), '1,23,45,678');
+    expect(format('123456789', '####,###'), '123,456,789');
+    for (final pattern in ['#,##,###,####', '###,###,####', '##,#,###,####']) {
+      expect(format('123456789012', pattern), '12,345,678,9012');
+    }
+    expect(format('5', '0000,00,000'), '00,00,00,005');
+    expect(format('5', '###,000'), '005');
+    expect(format('123', '0,000'), '0,123');
+    expect(format('1.234', '0.000,0'), '1.234,0');
+    expect(format('1.2', '0.000,##'), '1.200');
+    expect(format('1.2001', '0.0,##'), '1.2');
+    expect(format('0.01', '#,###.##'), '0.01');
+    expect(format('-0.01', '#,###.##'), '-0.01');
+    expect(Fixed.parse('1234567.2').format('#,##0.00',
+        groupSeparator: '· ', decimalSeparator: '::'), '1· 234· 567::20');
+  });
+
+  test('reject malformed patterns independently of the digits present', () {
+    for (final pattern in [
+      '', '.', ',###', '0,', '#,,###', '0.0,', '0.,0', '0.0,#0', '0#', '0x',
+    ]) {
+      for (final value in ['0', '123456.789']) {
+        expect(() => format(value, pattern),
+            throwsA(isA<IllegalFixedPatternException>()), reason: pattern);
+      }
+    }
   });
 
   test('leading zeros continue past a group separator', () {
@@ -86,12 +115,10 @@ void main() {
     );
   });
 
-  test('optional fractional groups and trailing separators are not padded', () {
+  test('optional fractional groups are not padded', () {
     expect(format('1.2', '0.0,##'), '1.2');
     expect(format('1.2', '0.0,0#'), '1.2,0');
-    expect(format('1.2', '0.0,#0'), '1.2');
     expect(format('1.2', '0.0,00,##'), '1.2,00');
-    expect(format('1.2', '0.0,'), '1.2');
     expect(format('1.234', '0.0,##'), '1.2,34');
     expect(Fixed.parse('1.2').format('0,0.##', invertSeparator: true), '1,2');
   });
