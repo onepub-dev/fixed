@@ -6,434 +6,136 @@
 import 'exceptions.dart';
 import 'fixed.dart';
 
-/// Encodes a fixed value based on a pattern.
+/// Formats the numeric portion of a pattern using exact decimal digits.
 class FixedEncoder {
-  /// the pattern to encode to.
-  String pattern;
+  /// The pattern uses a decimal point and grouping commas.
+  final String pattern;
 
-  /// the decimal separator used in the pattern.
-  String decimalSeparator;
+  /// Text inserted between the integer and fraction.
+  final String decimalSeparator;
 
-  /// the group separator used in the pattern.
-  String groupSeparator;
+  /// Text inserted between groups, including fractional groups.
+  final String groupSeparator;
 
-  ///
-  FixedEncoder(this.pattern,
+  /// Output separators are independent of the pattern syntax.
+  const FixedEncoder(this.pattern,
       {this.decimalSeparator = '.', this.groupSeparator = ','});
 
-  /// Encodes [amount] using the [pattern] specified in the constructor.
-  /// The pattern must contain only the characters '#', '0', ',','.' and
-  /// whitespace. The pattern may contain other characters but these will
-  /// cause an [IllegalFixedPatternException] to be thrown.
+  /// Applies the pattern without converting to floating point or rounding.
   String encode(Fixed amount) {
-    // String formatted;
-
-    final separatorIndex = pattern.indexOf(decimalSeparator);
-    final multipleSeparators = decimalSeparator.isEmpty
-        ? decimalSeparator.allMatches(pattern).length > 1
-        : separatorIndex >= 0 &&
-            pattern.indexOf(decimalSeparator,
-                    separatorIndex + decimalSeparator.length) >=
-                0;
-
-    if (multipleSeparators) {
-      throw IllegalFixedPatternException(
-          'A format Pattern may contain, at most, a single decimal '
-          "separator '$decimalSeparator'");
+    final point = pattern.indexOf('.');
+    final integer = point < 0 ? pattern : pattern.substring(0, point);
+    final fraction = point < 0 ? '' : pattern.substring(point + 1);
+    if (integer.isEmpty && fraction.isEmpty) {
+      throw IllegalFixedPatternException('Expected a digit placeholder');
     }
-
-    // var decimalSeparatorIndex = pattern.indexOf(decimalSeparator);
-
-    // var hasMinor = true;
-    // if (decimalSeparatorIndex == -1) {
-    //   decimalSeparatorIndex = pattern.length;
-    //   hasMinor = false;
-    // }
-
-    // final majorPattern = pattern.substring(0, decimalSeparatorIndex);
-
-    // formatted = formatMajorPart(amount, majorPattern);
-    // if (hasMinor) {
-    //   final minorPattern = pattern.substring(decimalSeparatorIndex + 1);
-    //   final minorPart = formatMinorPart(amount, minorPattern);
-    //   if (minorPart.isNotEmpty) {
-    //     formatted += decimalSeparator
-    //      + formatMinorPart(amount, minorPattern);
-    //   }
-    // }
-
-    // return formatted;
-    return _format(amount, pattern, separatorIndex);
-  }
-
-  String _format(Fixed amount, String pattern, int decimalSeparatorIndex) {
-    var whole = amount.minorUnits.toString();
-
-    /// we will add the -ve when we know where it is to be placed.
-    if (whole.startsWith('-')) {
-      whole = whole.substring(1);
-    }
-
-    if (whole.length < amount.decimalDigits) {
-      whole = whole.padLeft(amount.decimalDigits, '0');
-    }
-
-    final decimalStart = whole.length - amount.decimalDigits;
-    final integerPart = whole.substring(0, decimalStart);
-    final decimalPart = whole.substring(decimalStart);
-
-    final hasDecimalPart = decimalSeparatorIndex != -1;
-
-    final integerPatternPart =
-        hasDecimalPart ? pattern.substring(0, decimalSeparatorIndex) : pattern;
-
-    // format integer. We build the no. in from right to left
-    var integerAmount = '';
-    if (integerPatternPart.isNotEmpty) {
-      integerAmount =
-          _formatIntegerPart(integerPatternPart, integerPart, integerAmount);
-    }
-
-    var decimalAmount = '';
-    if (hasDecimalPart) {
-      decimalAmount = _formatDecimalPart(
-          pattern, decimalSeparatorIndex, decimalPart, decimalAmount);
-    }
-
-    var result = '';
-    if (integerAmount.isNotEmpty) {
-      result = integerAmount;
-    }
-    if (decimalAmount.isNotEmpty) {
-      result += decimalSeparator;
-    }
-    if (decimalAmount.isNotEmpty) {
-      result += decimalAmount;
-    }
-
+    final major = _scan(integer, fractional: false);
+    final minor = _scan(fraction, fractional: true);
+    final units = amount.minorUnits.abs().toString();
+    final split = units.length - amount.decimalDigits;
+    final whole = split <= 0 ? '0' : units.substring(0, split);
+    final output = StringBuffer();
     if (amount.isNegative) {
-      if (integerAmount.isEmpty) {
-        result = '0$result';
-      }
-      result = '-$result';
+      output.write('-');
     }
+    _writeInteger(output, whole.padLeft(major.requiredDigits, '0'), integer);
 
-    return result;
-  }
-
-  String _formatIntegerPart(
-      String integerPatternPart, String integerPart, String integerAmount) {
-    var patternIndex = integerPatternPart.length - 1;
-
-    // With no grouping separators, every existing digit is retained. Only
-    // the unfilled pattern prefix may contribute required zero padding.
-    if (!integerPatternPart.contains(',') &&
-        !integerPatternPart.contains('.')) {
-      var zeros = 0;
-      for (var i = patternIndex - integerPart.length; i >= 0; i--) {
-        final code = integerPatternPart.codeUnitAt(i);
-        if (code == 0x23) {
-          break;
-        }
-        if (code == 0x30) {
-          zeros++;
-        }
-      }
-      final digits = integerPart.padLeft(integerPart.length + zeros, '0');
-      return integerAmount.isEmpty ? digits : '$digits$integerAmount';
-    }
-
-    // Prepend contiguous digit runs instead of individual digits. Keep the
-    // rightmost primary/secondary grouping widths and all explicit groups.
-    var result = integerAmount;
-    var groupSize = 0;
-    var separatorsSeen = 0;
-    var groupSeparatorChar = '';
-    var digitsInGroup = 0;
-    var end = integerPart.length;
-
-    while (end > 0) {
-      while (patternIndex >= 0 &&
-          _isSeparator(integerPatternPart, patternIndex)) {
-        groupSeparatorChar = integerPatternPart[patternIndex--];
-        if (separatorsSeen < 2 && digitsInGroup > 0) {
-          groupSize = digitsInGroup;
-          separatorsSeen++;
-        }
-        digitsInGroup = 0;
-        result = groupSeparatorChar + result;
-      }
-
-      if (patternIndex < 0) {
-        if (groupSize == 0) {
-          result = integerPart.substring(0, end) + result;
-          end = 0;
-          break;
-        }
-        if (digitsInGroup >= groupSize) {
-          result = groupSeparatorChar + result;
-          digitsInGroup = 0;
-        }
-        final available = groupSize - digitsInGroup;
-        final count = available < end ? available : end;
-        result = integerPart.substring(end - count, end) + result;
-        end -= count;
-        digitsInGroup += count;
-        patternIndex -= count;
+    if (minor.capacity > 0) {
+      final length = amount.decimalDigits < minor.capacity
+          ? amount.decimalDigits
+          : minor.capacity;
+      // Read only the visible prefix, even for very large scales.
+      final String digits;
+      if (split >= 0) {
+        digits = units.substring(split, split + length);
+      } else if (-split >= length) {
+        digits = '0' * length;
       } else {
-        final previous = patternIndex;
-        while (patternIndex >= 0 &&
-            previous - patternIndex < end &&
-            !_isSeparator(integerPatternPart, patternIndex)) {
-          patternIndex--;
-        }
-        final count = previous - patternIndex;
-        result = integerPart.substring(end - count, end) + result;
-        end -= count;
-        digitsInGroup += count;
+        digits = ('0' * -split) + units.substring(0, length + split);
       }
-    }
-
-    // Any unfilled prefix still follows the existing zero-padding rules.
-    // Locate the first required zero once rather than slicing at every group.
-    final firstZero = integerPatternPart.indexOf('0');
-    var exitLoop = false;
-    for (; patternIndex >= 0 && !exitLoop; patternIndex--) {
-      final patternChar = integerPatternPart[patternIndex];
-      switch (patternChar) {
-        case '0':
-          result = '0$result';
-        case '#':
-          exitLoop = true;
-        case '.':
-        case ',':
-          if (firstZero >= 0 && firstZero < patternIndex) {
-            result = patternChar + result;
-          } else {
-            exitLoop = true;
-          }
+      var end = length;
+      while (end > minor.requiredDigits && digits.codeUnitAt(end - 1) == 48) {
+        end--;
       }
-    }
-    return result;
-  }
-
-  bool _isSeparator(String pattern, int index) {
-    final code = pattern.codeUnitAt(index);
-    return code == 0x2c || code == 0x2e;
-  }
-
-  String _formatDecimalPart(String pattern, int decimalSeparatorIndex,
-      String decimalPart, String decimalAmount) {
-    final decimalPatternPart = pattern.substring(decimalSeparatorIndex + 1);
-    // Emit contiguous fraction runs and required zero runs in one write.
-    // The formatter still truncates digits beyond the pattern.
-    final output = StringBuffer(decimalAmount);
-    var decimalPatternIndex = 0;
-    var decimalIndex = 0;
-    while (decimalIndex < decimalPart.length &&
-        decimalPatternIndex < decimalPatternPart.length) {
-      final start = decimalIndex;
-      while (decimalIndex < decimalPart.length &&
-          decimalPatternIndex < decimalPatternPart.length) {
-        final code = decimalPatternPart.codeUnitAt(decimalPatternIndex);
-        if (code != 0x30 && code != 0x23) {
-          break;
-        }
-        decimalIndex++;
-        decimalPatternIndex++;
-      }
-      if (decimalIndex > start) {
-        output.write(decimalPart.substring(start, decimalIndex));
-      }
-      if (decimalIndex < decimalPart.length &&
-          decimalPatternIndex < decimalPatternPart.length) {
-        if (_isSeparator(decimalPatternPart, decimalPatternIndex)) {
-          output.write(decimalPatternPart[decimalPatternIndex]);
-        } else {
-          // Preserve handling of unsupported pattern characters.
-          decimalIndex++;
-        }
-        decimalPatternIndex++;
-      }
-    }
-
-    while (decimalPatternIndex < decimalPatternPart.length) {
-      final code = decimalPatternPart.codeUnitAt(decimalPatternIndex);
-      if (code == 0x23) {
-        break;
-      }
-      if (code == 0x30) {
-        final start = decimalPatternIndex++;
-        while (decimalPatternIndex < decimalPatternPart.length &&
-            decimalPatternPart.codeUnitAt(decimalPatternIndex) == 0x30) {
-          decimalPatternIndex++;
-        }
-        output.write('0' * (decimalPatternIndex - start));
-      } else if (_isSeparator(decimalPatternPart, decimalPatternIndex)) {
-        final next = decimalPatternIndex + 1;
-        if (next >= decimalPatternPart.length ||
-            decimalPatternPart.codeUnitAt(next) != 0x30) {
-          break;
-        }
-        output.write(decimalPatternPart[decimalPatternIndex++]);
-      } else {
-        decimalPatternIndex++;
+      if (end > 0 || minor.requiredDigits > 0) {
+        output.write(decimalSeparator);
+        final visible =
+            digits.substring(0, end).padRight(minor.requiredDigits, '0');
+        _writeFraction(output, visible, fraction);
       }
     }
     return output.toString();
   }
 
-  /// Just extract the number specific format chacters leaving out
-  /// currency and symbols
-  /// MinorUnits use trailing zeros, MajorUnits use leading zeros.
-  String getMoneyPattern(String pattern) {
-    var foundMoney = false;
-    var inMoney = false;
-    var moneyPattern = '';
-    for (var i = 0; i < pattern.length; i++) {
-      final char = pattern[i];
-      switch (char) {
-        case '#':
-          inMoney = true;
-          foundMoney = true;
-
-          isMoneyAllowed(inMoney: inMoney, foundMoney: foundMoney, pos: i);
-          moneyPattern += '#';
+  ({int requiredDigits, int capacity}) _scan(String part,
+      {required bool fractional}) {
+    var requiredDigits = 0;
+    var capacity = 0;
+    var optional = false;
+    for (var i = 0; i < part.length; i++) {
+      switch (part[i]) {
         case '0':
-          isMoneyAllowed(inMoney: inMoney, foundMoney: foundMoney, pos: i);
-          moneyPattern += '0';
-          inMoney = true;
-          foundMoney = true;
+          if (fractional && optional) {
+            throw IllegalFixedPatternException('Unexpected 0 after #');
+          }
+          requiredDigits++;
+          capacity++;
+        case '#':
+          if (!fractional && requiredDigits > 0) {
+            throw IllegalFixedPatternException('Unexpected # after 0');
+          }
+          optional = true;
+          capacity++;
         case ',':
-          isMoneyAllowed(inMoney: inMoney, foundMoney: foundMoney, pos: i);
-          moneyPattern += ',';
-          inMoney = true;
-          foundMoney = true;
-
-        case '.':
-          isMoneyAllowed(inMoney: inMoney, foundMoney: foundMoney, pos: i);
-          moneyPattern += '.';
-          inMoney = true;
-          foundMoney = true;
-
-        case ' ':
-          inMoney = false;
+          if (i == 0 || i == part.length - 1 || part[i - 1] == ',') {
+            throw IllegalFixedPatternException('Empty group in $pattern');
+          }
         default:
-          throw IllegalFixedPatternException(
-              "The pattern contains an unknown character: '$char'");
+          throw IllegalFixedPatternException('Invalid digit pattern $pattern');
       }
     }
-    return moneyPattern;
+    return (requiredDigits: requiredDigits, capacity: capacity);
   }
 
-  /// counts the no. of # and 0s in the pattern before the decimal seperator.
-  int countMajorPatternDigits(String pattern, String decimalSeparator) {
-    var count = 0;
-    for (var i = 0; i < pattern.length; i++) {
-      final char = pattern[i];
-      if (char == decimalSeparator) {
-        break;
-      }
-
-      if (char == '#' || char == '0') {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  /// counts the no. of # and 0s in the pattern before the decimal separator.
-  int countMinorPatternDigits(String pattern, String decimalSeparator) {
-    var count = 0;
-    var foundDecimalSeparator = false;
-
-    for (var i = 0; i < pattern.length; i++) {
-      final char = pattern[i];
-      if (char == decimalSeparator) {
-        foundDecimalSeparator = true;
-      }
-
-      if (!foundDecimalSeparator) {
-        continue;
-      }
-
-      if (char == '#' || char == '0') {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  ///
-  void isMoneyAllowed(
-      {required bool inMoney, required bool foundMoney, required int pos}) {
-    if (!inMoney && foundMoney) {
-      throw IllegalFixedPatternException('Found a 0 at location $pos. '
-          'All money characters (0#,.)must be contiguous');
-    }
-  }
-
-  ///
-  String compressMoney(String majorPattern) =>
-      majorPattern.replaceAll(RegExp(r'[#|0|,|\.]+'), '#');
-
-  /// Check that Zeros are only at the end of the pattern unless
-  /// we have group separators as there
-  /// can then be a zero at the end of each segment.
-  void checkZeros(String moneyPattern, String groupSeparator,
-      {required bool minor}) {
-    if (!moneyPattern.contains('0')) {
+  void _writeInteger(StringBuffer output, String digits, String part) {
+    // UTS #35 determines both widths from the two rightmost separators.
+    final last = part.lastIndexOf(',');
+    final primary = part.length - last - 1;
+    if (last < 0 || digits.length <= primary) {
+      output.write(digits);
       return;
     }
-
-    final illegalPattern = IllegalFixedPatternException(
-        '''The '0' pattern characters must only be at the end of the pattern for ${minor ? 'Minor' : 'Major'} Units''');
-
-    // compress zeros so we have only one which should be at the end,
-    // unless we have group separators then we can have several 0s e.g. 0,0,0
-    final comppressedMoneyPattern = moneyPattern.replaceAll(RegExp('0+'), '0');
-
-    // last char must be a zero (i.e. group separater not allowed here)
-    if (comppressedMoneyPattern[comppressedMoneyPattern.length - 1] != '0') {
-      throw illegalPattern;
+    final previous = part.lastIndexOf(',', last - 1);
+    final repeat = previous < 0 ? primary : last - previous - 1;
+    final boundary = digits.length - primary;
+    final first = (boundary - 1) % repeat + 1;
+    output.write(digits.substring(0, first));
+    for (var i = first; i < boundary; i += repeat) {
+      output
+        ..write(groupSeparator)
+        ..write(digits.substring(i, i + repeat));
     }
-
-    // check that zeros are the trailing character.
-    // if the pattern has group separators then there can be more than one 0.
-    var zerosEnded = false;
-    final len = comppressedMoneyPattern.length - 1;
-    for (var i = len; i > 0; i--) {
-      final char = comppressedMoneyPattern[i];
-      var isValid = char == '0';
-
-      // when looking at the intial zeros a group separator
-      // is consider  valid.
-      if (!zerosEnded) {
-        isValid &= char == groupSeparator;
-      }
-
-      if (isValid && zerosEnded) {
-        throw illegalPattern;
-      }
-      if (!isValid) {
-        zerosEnded = true;
-      }
-    }
+    output
+      ..write(groupSeparator)
+      ..write(digits.substring(boundary));
   }
 
-  /// move leading zeros to the end of the string.
-  String invertZeros(String formatted) {
-    var trailingZeros = '';
-    var result = '';
-    for (var i = 0; i < formatted.length; i++) {
-      final char = formatted[i];
-
-      if (char == '0' && result.isEmpty) {
-        trailingZeros += '0';
-      } else {
-        result += char;
+  void _writeFraction(StringBuffer output, String digits, String part) {
+    // Fractional groups are explicit, starting at the decimal point.
+    var start = 0;
+    var offset = 0;
+    while (start < digits.length) {
+      final comma = part.indexOf(',', offset);
+      final end = comma < 0 ? digits.length : start + comma - offset;
+      if (end >= digits.length) {
+        output.write(digits.substring(start));
+        return;
       }
+      output
+        ..write(digits.substring(start, end))
+        ..write(groupSeparator);
+      start = end;
+      offset = comma + 1;
     }
-    return result + trailingZeros;
   }
 }

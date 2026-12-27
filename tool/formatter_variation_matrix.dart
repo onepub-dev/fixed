@@ -5,7 +5,7 @@ import 'package:fixed/fixed.dart';
 /// contiguous placeholder groups, leading optional then required integer
 /// digits, required then optional fractional digits. Patterns below require
 /// at least one integer digit. Integer groups are allocated from the right
-/// by explicit widths; fractions are allocated from the left.
+/// using the two CLDR widths; fractions are allocated from the left.
 String _reference(BigInt minorUnits, int scale, String pattern) {
   final segments = pattern.split('.');
   final integerPattern = segments[0].split(',');
@@ -23,23 +23,12 @@ String _reference(BigInt minorUnits, int scale, String pattern) {
     final repeat = widths[widths.length == 2 ? 1 : widths.length - 2];
     var end = integer.length;
     final groups = <String>[];
-    for (final width in widths.skip(1).toList().reversed) {
-      if (end == 0) {
-        break;
-      }
+    var width = widths.last;
+    while (end > 0) {
       final begin = math.max(0, end - width);
       groups.add(integer.substring(begin, end));
       end = begin;
-    }
-    if (end > 0) {
-      final begin = math.max(0, end - math.max(widths[0], repeat)).toInt();
-      groups.add(integer.substring(begin, end));
-      end = begin;
-    }
-    while (end > 0) {
-      final begin = math.max(0, end - repeat);
-      groups.add(integer.substring(begin, end));
-      end = begin;
+      width = repeat;
     }
     groupedInteger = groups.reversed.join(',');
   }
@@ -52,9 +41,14 @@ String _reference(BigInt minorUnits, int scale, String pattern) {
     fractionCapacity,
     math.max(scale, fractionMinimum),
   );
-  final fraction = fractionalDigits
+  var fraction = fractionalDigits
       .padRight(renderedLength, '0')
       .substring(0, renderedLength);
+  if (fraction.length > fractionMinimum) {
+    final optional = fraction.substring(fractionMinimum);
+    fraction = fraction.substring(0, fractionMinimum) +
+        optional.replaceFirst(RegExp(r'0+$'), '');
+  }
   var offset = 0;
   final groupedFraction = <String>[];
   for (final group in fractionPattern) {
@@ -74,6 +68,10 @@ int checkFormatterVariations() {
   const integers = [
     '0',
     '0000',
+    '####,##0',
+    '#,##,###,###0',
+    '##,##0',
+    '#,#,##0',
     '###0',
     '##0,000',
     '##,000,000',
@@ -107,8 +105,7 @@ int checkFormatterVariations() {
     '.0000,0,00',
   ];
   // Integers around group boundaries, sub-unit amounts and exact stored
-  // zeros. Include amounts with trailing fractional zeros; '#' preserves
-  // digits actually present in the Fixed scale.
+  // zeros. Optional fractional digits omit trailing zeros.
   const fixtures = [
     ('0', 0),
     ('0', 1),
@@ -127,6 +124,9 @@ int checkFormatterVariations() {
     ('100000', 0),
     ('999999', 0),
     ('1000000', 0),
+    ('9999999', 0),
+    ('10000000', 0),
+    ('12345678', 0),
     ('123456789', 0),
     ('123456789012345678901234567890', 0),
     ('1', 2),

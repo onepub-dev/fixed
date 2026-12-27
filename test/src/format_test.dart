@@ -28,10 +28,10 @@ void main() {
 
     expect(fixed.toString(), equals('1.00'));
 
-    expect(fixed.format('#.#'), equals('1.0'));
+    expect(fixed.format('#.#'), equals('1'));
     expect(fixed.format('#.000'), equals('1.000'));
     expect(fixed.format('#'), equals('1'));
-    expect(fixed.format('.##'), equals('.00'));
+    expect(fixed.format('.##'), equals('1'));
 
     fixed = Fixed.fromNum(1.23, decimalDigits: 2);
     expect(fixed.toString(), equals('1.23'));
@@ -39,13 +39,13 @@ void main() {
     expect(fixed.format('#.#'), equals('1.2'));
     expect(fixed.format('#.000'), equals('1.230'));
     expect(fixed.format('#'), equals('1'));
-    expect(fixed.format('.##'), equals('.23'));
+    expect(fixed.format('.##'), equals('1.23'));
 
     final t3 = Fixed.fromInt(-10000, decimalDigits: 4);
-    expect(t3.format('#.#'), equals('-1.0'));
+    expect(t3.format('#.#'), equals('-1'));
     expect(t3.format('#'), equals('-1'));
     final t4 = Fixed.fromInt(10000, decimalDigits: 4);
-    expect(t4.format('#.#'), equals('1.0'));
+    expect(t4.format('#.#'), equals('1'));
     expect(t4.format('#'), equals('1'));
   });
 

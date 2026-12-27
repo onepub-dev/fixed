@@ -201,6 +201,8 @@ class Fixed implements Comparable<Fixed> {
 
   /// Returns a new [Fixed] value from an existing one
   /// changing the decimalDigits to [decimalDigits].
+  /// Retained because the 7.0 migration only changes formatting.
+  // ignore: remove_deprecations_in_breaking_versions
   @Deprecated('Use the copyWith member method')
   factory Fixed.copyWith(Fixed fixed, {int? decimalDigits}) {
     decimalDigits ??= fixed.decimalDigits;
@@ -538,38 +540,33 @@ class Fixed implements Comparable<Fixed> {
     return scaled.one.minorUnits.compareTo(scaled.two.minorUnits);
   }
 
-  /// Formats a [Fixed] value into a String according to the
-  /// passed [pattern].
+  /// Formats this value using the numeric [pattern] without rounding.
   ///
-  /// If [invertSeparator] is true then the role of the '.' and ',' are
-  /// reversed. By default the '.' is used as the decimal separator
-  /// whilst the ',' is used as the grouping separator.
+  /// Use 0 for required digits and # for optional digits. The integer
+  /// always includes at least one digit. Fractional digits beyond the
+  /// pattern are truncated and optional trailing zeros are omitted.
   ///
-  /// When integer digits exceed the pattern, a single group separator
-  /// repeats the width of the rightmost group (e.g. `#,###` or `##,###`
-  /// group by three). With two separators the width between the two
-  /// rightmost separators repeats (e.g. `##,##,###` gives
-  /// `12,34,56,789`). Additional explicit groups retain their positions.
+  /// The last comma sets the primary integer group size. The distance
+  /// between the last two commas sets the repeating size. Earlier commas
+  /// do not affect grouping. For example, 123456789 with `##,###` gives
+  /// `123,456,789` and with `#,##,##0` gives `12,34,56,789`.
+  /// Fractional groups are explicit, so 1.2 with `0.000,000` gives `1.200,000`.
   ///
-  /// Fractional groups retain their separators when required zero
-  /// placeholders are padded: formatting 1.2 with `0.000,000` produces
-  /// `1.200,000`. An optional fractional group is omitted when no digits
-  /// remain.
-  ///
-  /// 0 A single digit
-  /// # A single digit, omitted if the value is zero
-  /// . or , Decimal separator dependant on [invertSeparator]
-  /// - Minus sign
-  /// , or . Grouping separator dependant on [invertSeparator]
-  /// space Space character.
-  ///
-  String format(String pattern, {bool invertSeparator = false}) {
-    if (!invertSeparator) {
-      return FixedEncoder(pattern).encode(this);
-    } else {
-      return FixedEncoder(pattern, decimalSeparator: ',', groupSeparator: '.')
-          .encode(this);
-    }
+  /// [invertSeparator] swaps commas and periods in the pattern and default
+  /// output. [decimalSeparator] and [groupSeparator] override output only.
+  /// Throws [IllegalFixedPatternException] for invalid numeric patterns.
+  String format(String pattern,
+      {bool invertSeparator = false,
+      String? decimalSeparator,
+      String? groupSeparator}) {
+    final normalized = invertSeparator
+        ? pattern.replaceAllMapped(
+            RegExp('[.,]'), (match) => match[0] == '.' ? ',' : '.')
+        : pattern;
+    return FixedEncoder(normalized,
+            decimalSeparator: decimalSeparator ?? (invertSeparator ? ',' : '.'),
+            groupSeparator: groupSeparator ?? (invertSeparator ? '.' : ','))
+        .encode(this);
   }
 
   /// Formats the value using the [locale]'s decimal pattern.
@@ -652,7 +649,7 @@ class Fixed implements Comparable<Fixed> {
     if (decimalDigits == 0) {
       pattern = '#';
     } else {
-      pattern = '0.${'#' * decimalDigits}';
+      pattern = '0.${'0' * decimalDigits}';
     }
     final encoder = FixedEncoder(pattern);
 
