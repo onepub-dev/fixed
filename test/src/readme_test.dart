@@ -62,9 +62,9 @@ void main() {
 
     expect(t3.toString(), equals('1.234'));
 
-    expect(t3.format('00.###0'), equals('01.2340'));
+    expect(t3.format('00.0000'), equals('01.2340'));
 
-    expect(t3.format('00,###0', invertSeparator: true), equals('01,2340'));
+    expect(t3.format('00,0000', invertSeparator: true), equals('01,2340'));
 
     final euFormat =
         Fixed.parse('1.000.000,23', invertSeparator: true, decimalDigits: 2);

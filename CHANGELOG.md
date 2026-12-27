@@ -5,7 +5,7 @@
 - Integer grouping follows [Unicode TR35](https://unicode.org/reports/tr35/tr35-numbers.html#Number_Format_Patterns). Only the final two grouping separators set the widths. With one separator, `##,###` groups by three. Use `#,##,##0` for Indian grouping. Earlier separators and wide prefixes no longer force extra breaks.
 - Optional fractional digits drop trailing zeros after truncation. Use `0.00` to keep two places. `toString()` still preserves the stored scale.
 - A leading decimal point implies an integer placeholder. Formatting 1.23 with `.##` now gives `1.23` instead of `.23`. Format the fractional component separately if you need it alone. Values below one include a leading zero.
-- Invalid patterns throw `IllegalFixedPatternException`. Replace `,###` with `#,###`. Remove empty groups and literals. Put optional digits before required integer digits and after required fractional digits.
+- Invalid patterns throw `IllegalFixedPatternException`. Replace `,###` with `#,###`. Remove empty groups and literals. Put optional digits before required integer digits and after required fractional digits. For example, use `00.0000` instead of `00.###0` to force four fractional places.
 
 The new `decimalSeparator` and `groupSeparator` arguments change only the output. This lets Money2 use the same exact numeric formatter with currency-specific separators. Fractional groups remain explicit and excess digits are truncated without rounding.
 
