@@ -1,3 +1,10 @@
+# 6.3.2
+- Preserve integer and fractional digits while inserting group separators, including leading zero padding. Thanks to @Vermasaiyam for the original contribution in #32 (#33).
+- Repeat secondary grouping widths for longer integer amounts (e.g. `12,34,56,789`) while preserving primary grouping for patterns with a single separator (#33).
+- Pad required fractional zeros across group separators (e.g. `1.200,000` with `0.000,000`) while retaining optional-group semantics (#34).
+- Expand exact formatter regression coverage across native, JavaScript and WebAssembly, including high precision, grouping boundaries and truncation (#35).
+- Optimise exact formatting by processing contiguous digit runs and direct separator scans without caching or changing output semantics (#36).
+
 # 6.3.1
 - Replace the legacy HTML conditional import with compiler-independent integer constants, allowing WebAssembly analysis while preserving existing native and JavaScript values.
 
