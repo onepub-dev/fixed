@@ -13,6 +13,29 @@ void main() {
   _check(value.minorUnits == units, 'BigInt construction');
   _check((value + cent).minorUnits == units + BigInt.one, 'BigInt addition');
   _check(Fixed.parse(value.toString()).minorUnits == units, 'round trip');
+
+  // Exercise formatting via actual native, JavaScript and WebAssembly
+  // compilation, and with the supported minimum SDK consumer.
+  for (final (amount, pattern, invert, expected) in [
+    ('123456789', '#,###', false, '123,456,789'),
+    ('123456789', '##,###', false, '123,456,789'),
+    ('123456789', '##,##,###', false, '12,34,56,789'),
+    ('1234567890', '##,##,###', false, '1,23,45,67,890'),
+    (
+      '123456789012345678901234567890',
+      '##,##,###',
+      false,
+      '1,23,45,67,89,01,23,45,67,89,01,23,45,67,890',
+    ),
+    ('-123456789.5', '##.##.##0,00', true, '-12.34.56.789,50'),
+    ('1234', '00,00,000.00', false, '00,01,234.00'),
+    ('-1.123456', '0.00,00,00', false, '-1.12,34,56'),
+  ]) {
+    final formatted = Fixed.parse(
+      amount,
+    ).format(pattern, invertSeparator: invert);
+    _check(formatted == expected, 'grouping $amount $pattern: $formatted');
+  }
 }
 
 void _check(bool condition, String description) {

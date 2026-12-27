@@ -545,6 +545,12 @@ class Fixed implements Comparable<Fixed> {
   /// reversed. By default the '.' is used as the decimal separator
   /// whilst the ',' is used as the grouping separator.
   ///
+  /// When integer digits exceed the pattern, a single group separator
+  /// repeats the width of the rightmost group (e.g. `#,###` or `##,###`
+  /// group by three). With two separators the width between the two
+  /// rightmost separators repeats (e.g. `##,##,###` gives
+  /// `12,34,56,789`). Additional explicit groups retain their positions.
+  ///
   /// 0 A single digit
   /// # A single digit, omitted if the value is zero
   /// . or , Decimal separator dependant on [invertSeparator]

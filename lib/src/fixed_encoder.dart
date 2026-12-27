@@ -121,9 +121,12 @@ class FixedEncoder {
       String integerPatternPart, String integerPart, String integerAmount) {
     var patternIndex = integerPatternPart.length - 1;
 
-    // The number of digits to the right of the right-most group separator.
-    // Used to keep grouping once we run past the start of the pattern.
+    // The rightmost separator determines the primary group size. If the
+    // pattern contains a second separator, the complete group between them
+    // determines how excess digits are grouped to the left of the pattern.
+    // A single separator repeats the primary size.
     var groupSize = 0;
+    var separatorsSeen = 0;
     var groupSeparatorChar = '';
     var digitsInGroup = 0;
 
@@ -135,14 +138,15 @@ class FixedEncoder {
       while (patternIndex >= 0 &&
           _isSeparator(integerPatternPart, patternIndex)) {
         groupSeparatorChar = integerPatternPart[patternIndex--];
-        if (groupSize == 0) {
+        if (separatorsSeen < 2 && digitsInGroup > 0) {
           groupSize = digitsInGroup;
+          separatorsSeen++;
         }
         digitsInGroup = 0;
         lIntegerAmount = groupSeparatorChar + lIntegerAmount;
       }
 
-      if (patternIndex < 0 && groupSize > 0 && digitsInGroup == groupSize) {
+      if (patternIndex < 0 && groupSize > 0 && digitsInGroup >= groupSize) {
         digitsInGroup = 0;
         lIntegerAmount = groupSeparatorChar + lIntegerAmount;
       }
