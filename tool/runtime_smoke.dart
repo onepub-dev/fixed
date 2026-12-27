@@ -1,6 +1,9 @@
 import 'package:fixed/fixed.dart';
 
+import 'formatter_variation_matrix.dart';
+
 void main() {
+  _check(checkFormatterVariations() > 18000, 'formatter variation matrix');
   const javascript = identical(1, 1.0);
   const max = javascript ? '9007199254740992' : '9223372036854775807';
   const min = javascript ? '-9007199254740992' : '-1';

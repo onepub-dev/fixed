@@ -37,7 +37,7 @@ jobs:
       - run: |
           consumer=$(mktemp -d)
           mkdir "$consumer/tool"
-          cp tool/runtime_smoke.dart tool/run_runtime_smoke.sh "$consumer/tool/"
+          cp tool/runtime_smoke.dart tool/formatter_variation_matrix.dart tool/run_runtime_smoke.sh "$consumer/tool/"
           cat > "$consumer/pubspec.yaml" <<EOF
           name: fixed_minimum_sdk_consumer
           environment:
